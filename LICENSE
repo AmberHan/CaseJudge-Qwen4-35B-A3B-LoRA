@@ -1,0 +1,17 @@
+CaseJudge-Qwen4-35B-A3B-LoRA
+Copyright (c) 2026 AmberHan
+
+This adapter is licensed under the Creative Commons
+Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0).
+
+You are free to share and adapt the material for non-commercial purposes,
+provided you give appropriate credit. Commercial use — including internal
+deployment by a company or institution, integration into a product or
+service (including SaaS / API resale), and use in paid business workflows —
+requires prior written authorization from the author.
+
+Commercial licensing contact: amberhan1207@gmail.com
+Full license text: https://creativecommons.org/licenses/by-nc/4.0/legalcode
+
+The base model (Qwen4-35B-A3B and its derivatives) remains under its
+original license (Apache 2.0); redistribute the base under its own terms.
