@@ -159,7 +159,8 @@ Internal held-out sets (zero overlap with training data, not released): a 1000-i
 
 | Model | General acc. | General miss | Fraud acc. | Fraud miss | JSON parse |
 |---|---|---|---|---|---|
-| Base (no adapter) | 0.786 | 0.114 | — | — | — |
+| Adapter base (no adapter) | 0.698 | 0.176 | — | — | — |
+| Official base (no adapter, for reference) | 0.786 | 0.114 | — | — | — |
 | CaseJudge LoRA (300-step preview, measured) | 0.868 | 0.097 | 0.914 | 0.120 | — |
 
 Scores above are from the measured 300-step preview; the v1.0.0 (3000-step) results will replace them after evaluation. Internal evaluation is indicative only and does not guarantee real-world performance; results vary by quantization.
