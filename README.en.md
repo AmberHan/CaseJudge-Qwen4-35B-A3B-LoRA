@@ -16,6 +16,8 @@ tags:
 
 English | [简体中文](README.md)
 
+Mirrors: [GitHub](https://github.com/AmberHan/CaseJudge-Qwen4-35B-A3B-LoRA) · [Hugging Face](https://huggingface.co/amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA) · [ModelScope](https://modelscope.cn/models/amberhan/CaseJudge-Qwen4-35B-A3B-LoRA)
+
 A LoRA adapter for structured assessment of Chinese crime-case text. Given a case description, chat transcript, or report text, it outputs a single-line JSON with risk level, crime type, evidence quote, reasoning, escalation level (0–3, emotional escalation / retaliation / radicalization), and confidence — ready to parse into a database or to serve as the precision stage in a two-stage pipeline (small-model screening + CaseJudge).
 
 > Community fine-tune, not affiliated with Alibaba or the Qwen team. Output is an assessment aid, not legal advice; important cases require human review. The legal scope is mainland China law; input text is Chinese; JSON keys are English, crime_type/evidence/reasoning values are Chinese.

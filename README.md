@@ -16,6 +16,8 @@ tags:
 
 [English](README.en.md) | 简体中文
 
+同步仓库：[GitHub](https://github.com/AmberHan/CaseJudge-Qwen4-35B-A3B-LoRA) · [Hugging Face](https://huggingface.co/amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA) · [ModelScope](https://modelscope.cn/models/amberhan/CaseJudge-Qwen4-35B-A3B-LoRA)
+
 面向中文犯罪案件文本的结构化研判 LoRA 插件。输入案件描述、聊天对话或举报文本，输出单行 JSON：`risk_level`（风险等级）、`category`（大类）、`crime_type`（犯罪类型）、`evidence`（证据原句）、`reasoning`（判断理由）、`escalation_level`（黑化等级，情绪升级 / 报复 / 极端化程度，0–3）与 `confidence`（置信度），可直接解析入库，或接「小模型粗筛 + 本插件精判」的两段式流水线。
 
 > 本项目为社区微调作品，与阿里巴巴 / Qwen 团队无关。输出为辅助研判，不构成法律意见，重要案件请人工复核。
