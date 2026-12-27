@@ -2,7 +2,7 @@
 license: cc-by-nc-4.0
 language:
   - zh
-base_model: huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF
+base_model: Qwen/Qwen4-35B-A3B
 pipeline_tag: text-generation
 tags:
   - lora
@@ -16,7 +16,7 @@ tags:
 
 English | [简体中文](README.md)
 
-Mirrors: [GitHub](https://github.com/AmberHan/CaseJudge-Qwen4-35B-A3B-LoRA) · [Hugging Face](https://huggingface.co/amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA) · [ModelScope](https://modelscope.cn/models/amberhan/CaseJudge-Qwen4-35B-A3B-LoRA)
+Downloads & mirrors: [GitHub](https://github.com/AmberHan/CaseJudge-Qwen4-35B-A3B-LoRA) · [Hugging Face](https://huggingface.co/amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA) · [ModelScope](https://modelscope.cn/models/amberhan/CaseJudge-Qwen4-35B-A3B-LoRA)
 
 A LoRA adapter for structured assessment of Chinese crime-case text. Given a case description, chat transcript, or report text, it outputs a single-line JSON with risk level, crime type, evidence quote, reasoning, escalation level (0–3, emotional escalation / retaliation / radicalization), and confidence — ready to parse into a database or to serve as the precision stage in a two-stage pipeline (small-model screening + CaseJudge).
 
@@ -36,7 +36,8 @@ A LoRA adapter for structured assessment of Chinese crime-case text. Given a cas
 
 | Item | Value |
 |---|---|
-| Base model | [huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF](https://huggingface.co/huihui-ai/Huihui-Qwen4-35B-A3B-abliterated-GGUF) (Qwen4-35B-A3B, Apache 2.0) |
+| Base model | [Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B) (official base, Apache 2.0); for GGUF use [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) |
+| Current version | v0.9.0 preview (2500 steps); v1.0.0 will be retrained on fully cleaned data |
 | Form | LoRA adapter (r=16), not a standalone model; requires the base |
 | Language | Chinese input; English JSON keys, Chinese values for crime_type/evidence/reasoning |
 | Context | Base natively supports 1M tokens; this adapter was trained at 1024 tokens — chunk longer texts and assess per chunk |
@@ -77,28 +78,28 @@ Enum values:
 - `escalation_level`: `0` none / `1` mild dissatisfaction or verbal conflict / `2` explicit retaliation threats or persistent harassment / `3` radicalization, violent threats, or intent to act
 - `crime_type`: free-text Chinese charge/type, common values include `诈骗` (fraud), `诈骗-刷单返利类` (task-scam fraud), `故意伤害` (intentional injury), `盗窃` (theft), `抢劫` (robbery), `敲诈勒索` (extortion), `赌博博彩` (gambling), `仇恨言论` (hate speech), `垃圾/灰产信息` (spam/gray-market); empty when `normal`. See [CRIME_TYPES.md](CRIME_TYPES.md) for supported categories; for aggregation, group by category keywords
 
-More examples in `examples/` (all fictional).
 
 ## Deployment
 
 ### 1. llama.cpp (local, CPU+GPU)
 
 ```bash
-llama-cli -m Qwen4-35B-A3B-UD-Q4_K_XL.gguf \
-  --lora casejudge-lora.gguf \
+# Download both UD-Q4_K_XL shards from unsloth/Qwen4-35B-A3B-GGUF into one directory
+llama-cli -m UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf \
+  --lora casejudge-c2500-lora-f16.gguf \
   --temp 0 -n 512 \
-  -p "<|im_start|>system\n<system prompt><|im_end|>\n<|im_start|>user\n<text><|im_end|>\n<|im_start|>assistant\n"
+  -p "<|im_start|>system\nYou are an expert in Chinese crime-case assessment. Analyze the given text and output only one line of JSON: {"risk_level":"normal|gray_area|suspected_crime","category":"fraud|hate_speech|gray_market|pornography|gambling|forgery|drugs|financial_crime|personal_injury|theft_robbery|extortion|cybercrime_assistance|traffic_crime|firearms_contraband|account_fraud|other|none","crime_type":"","evidence":"","reasoning":"","escalation_level":0,"confidence":0.0}. evidence must be a verbatim quote from the text, or empty if none. reasoning is at most two sentences. escalation_level 0-3 indicates emotional escalation / retaliation / radicalization. crime_type, evidence and reasoning are in Chinese.<|im_end|>\n<|im_start|>user\n客服：您好，我是平台理赔专员，您的包裹丢失可获三倍赔偿，请点击链接填写银行卡和验证码完成退款。<|im_end|>\n<|im_start|>assistant\n"
 
-llama-server -m Qwen4-35B-A3B-UD-Q4_K_XL.gguf \
-  --lora casejudge-lora.gguf --port 8080
+llama-server -m UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf \
+  --lora casejudge-c2500-lora-f16.gguf --port 8080
 ```
 
 ### 2. Ollama
 
 ```dockerfile
 # Modelfile
-FROM ./Qwen4-35B-A3B-UD-Q4_K_XL.gguf
-ADAPTER ./casejudge-lora.gguf
+FROM ./UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
+ADAPTER ./casejudge-c2500-lora-f16.gguf
 PARAMETER temperature 0
 ```
 
@@ -109,7 +110,7 @@ ollama run casejudge "客服：您好，我是平台理赔专员，您的包裹�
 
 ### 3. LM Studio
 
-Load the base GGUF, then load `casejudge-lora.gguf` as the LoRA adapter in model settings; set temperature to 0.
+Load the base GGUF, then load `casejudge-c2500-lora-f16.gguf` as the LoRA adapter in model settings; set temperature to 0.
 
 ### 4. Transformers + PEFT (GPU)
 
@@ -118,15 +119,15 @@ import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import PeftModel
 
-base = "huihui-ai/Huihui-Qwen4-35B-A3B-abliterated"  # BF16 safetensors
-adapter = "AmberHan/CaseJudge-Qwen4-35B-A3B-LoRA"
+base = "Qwen/Qwen4-35B-A3B"  # BF16 safetensors
+adapter = "amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA"
 
 tok = AutoTokenizer.from_pretrained(base)
 model = AutoModelForCausalLM.from_pretrained(base, torch_dtype=torch.bfloat16, device_map="auto")
 model = PeftModel.from_pretrained(model, adapter)
 
 messages = [
-    {"role": "system", "content": "<system prompt above>"},
+    {"role": "system", "content": "You are an expert in Chinese crime-case assessment. Analyze the given text and output only one line of JSON: {"risk_level":"normal|gray_area|suspected_crime","category":"fraud|hate_speech|gray_market|pornography|gambling|forgery|drugs|financial_crime|personal_injury|theft_robbery|extortion|cybercrime_assistance|traffic_crime|firearms_contraband|account_fraud|other|none","crime_type":"","evidence":"","reasoning":"","escalation_level":0,"confidence":0.0}. evidence must be a verbatim quote from the text, or empty if none. reasoning is at most two sentences. escalation_level 0-3 indicates emotional escalation / retaliation / radicalization. crime_type, evidence and reasoning are in Chinese."},
     {"role": "user", "content": "客服：您好，我是平台理赔专员，您的包裹丢失可获三倍赔偿，请点击链接填写银行卡和验证码完成退款。"},
 ]
 inputs = tok.apply_chat_template(messages, add_generation_prompt=True, return_tensors="pt").to(model.device)
@@ -137,9 +138,9 @@ print(tok.decode(out[0][inputs.shape[1]:], skip_special_tokens=True))
 ### 5. vLLM (serving)
 
 ```bash
-vllm serve huihui-ai/Huihui-Qwen4-35B-A3B-abliterated \
+vllm serve Qwen/Qwen4-35B-A3B \
   --enable-lora \
-  --lora-modules casejudge=AmberHan/CaseJudge-Qwen4-35B-A3B-LoRA \
+  --lora-modules casejudge=amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA \
   --max-lora-rank 16
 ```
 
@@ -149,23 +150,31 @@ OpenAI-compatible call (llama-server / vLLM):
 curl http://localhost:8080/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"model":"casejudge","temperature":0,"max_tokens":512,
-       "messages":[{"role":"system","content":"<system prompt above>"},
+       "messages":[{"role":"system","content":"You are an expert in Chinese crime-case assessment. Analyze the given text and output only one line of JSON: {"risk_level":"normal|gray_area|suspected_crime","category":"fraud|hate_speech|gray_market|pornography|gambling|forgery|drugs|financial_crime|personal_injury|theft_robbery|extortion|cybercrime_assistance|traffic_crime|firearms_contraband|account_fraud|other|none","crime_type":"","evidence":"","reasoning":"","escalation_level":0,"confidence":0.0}. evidence must be a verbatim quote from the text, or empty if none. reasoning is at most two sentences. escalation_level 0-3 indicates emotional escalation / retaliation / radicalization. crime_type, evidence and reasoning are in Chinese."},
                    {"role":"user","content":"客服：您好，我是平台理赔专员，您的包裹丢失可获三倍赔偿，请点击链接填写银行卡和验证码完成退款。"}]}'
 ```
 
-Hardware: the Q4 base needs roughly 30GB-class RAM/VRAM (see base repo file sizes); CPU-only works but is slow. BF16 weights are ~114GB and need multi-GPU or large-memory offload.
+Hardware: the UD-Q4_K_XL base files total ~36GB (two shards); plan for ~40GB-class combined RAM/VRAM. CPU-only works but is slow. BF16 weights are ~114GB and need multi-GPU or large-memory offload.
 
 ## Evaluation
 
-Internal held-out sets (zero overlap with training data, not released): a 1000-item general set and a 500-item fraud set. Metrics: accuracy / miss rate (suspected judged as normal or gray) / false-alarm rate (normal judged as suspected) / JSON parse rate.
+Internal held-out sets (zero overlap with training data, not released): a 1000-item general set and a 500-item fraud set. Metrics: accuracy / miss rate (suspected judged as normal or gray) / false-alarm rate (normal judged as suspected).
 
-| Model | General acc. | General miss | Fraud acc. | Fraud miss | JSON parse |
-|---|---|---|---|---|---|
-| Adapter base (no adapter) | 0.698 | 0.176 | — | — | — |
-| Official base (no adapter, for reference) | 0.786 | 0.114 | — | — | — |
-| CaseJudge LoRA (300-step preview, measured) | 0.868 | 0.097 | 0.914 | 0.120 | — |
+General set (same set, official base vs this adapter):
 
-Scores above are from the measured 300-step preview; the v1.0.0 (3000-step) results will replace them after evaluation. Internal evaluation is indicative only and does not guarantee real-world performance; results vary by quantization.
+| Model | Accuracy | Error rate | Miss rate |
+|---|---|---|---|
+| Official base (no adapter) | 0.786 | 0.214 | 0.114 |
+| **CaseJudge LoRA v0.9.0 (2500 steps, this release)** | **0.856** | **0.144** | **0.100** |
+| **Improvement** | **+7.0 pts** | **-32.7% relative** | **-12.3% relative** |
+
+Fraud set (this release, measured):
+
+| Accuracy | Miss rate | False-alarm rate |
+|---|---|---|
+| 0.894 | 0.128 | 0.084 |
+
+This release uses the English JSON schema. Internal evaluation is indicative only and does not guarantee real-world performance; results vary by quantization.
 
 ## Intended Use / Out of Scope
 
@@ -182,15 +191,18 @@ Out of scope: basis for conviction, sentencing, or enforcement decisions; jurisd
 
 ## Versions
 
-Current version `v1.0.0` (schema v2). See [VERSIONING.md](VERSIONING.md) for the versioning rules and per-release checklist, and [CHANGELOG.md](CHANGELOG.md) for history and per-version scores.
+Current version `v0.9.0` preview (schema v2, 2500 steps). The `v1.0.0` release will be retrained after full data cleaning. See [VERSIONING.md](VERSIONING.md) for the versioning rules and per-release checklist, and [CHANGELOG.md](CHANGELOG.md) for history and per-version scores.
 
-## Roadmap
+## Next: v1.0.0 in preparation
 
-- Confidence calibration with per-scenario threshold guidance (high-recall screening / high-precision review)
-- Periodic incremental training on emerging scam scripts, released as updated adapters
-- Dedicated escalation-level labeling and per-level evaluation
-- Long-context version and a chunk-and-merge assessment script
-- Constrained-decoding examples (GBNF / guided JSON) for guaranteed-valid JSON output
+v0.9.0 is a preview; the full release is in preparation, focusing on four things:
+
+- **Full data-cleaning retrain**: millions of raw case texts are being cleaned, deduplicated, labeled, and rebalanced item by item; v1.0.0 will be retrained on the curated set, targeting a further miss-rate reduction and more complete evidence quoting
+- **Fraud reinforcement**: same-set base-model baseline for the fraud set, plus weighted training on early-stage scripts, covert variants, and hard negatives
+- **Published per-scenario evaluation**: score slices by crime type, scenario, and escalation level, with calibrated confidence and threshold guidance for high-recall screening / high-precision review
+- **Easier deployment**: long-context version with a chunk-and-merge script, constrained-decoding examples (GBNF / guided JSON) for guaranteed-valid JSON, and one-click Ollama / LM Studio loading guides
+
+New versions ship to all three repositories together, with score changes recorded in the CHANGELOG. Star / follow the repo to get v1.0.0 first.
 
 ## License
 
@@ -212,4 +224,4 @@ Current version `v1.0.0` (schema v2). See [VERSIONING.md](VERSIONING.md) for the
 
 ## Acknowledgements
 
-Qwen4 base model, huihui-ai's quantized release, and open-source tools including Unsloth and llama.cpp.
+Qwen4 base model, Unsloth's quantized release, and open-source tools including llama.cpp.
