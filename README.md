@@ -98,25 +98,32 @@ llama-server -m UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf \
   --lora casejudge-c2500-lora-f16.gguf --port 8080
 ```
 
-### 2. Ollama
+### 2. Ollama / LM Studio（先合并，再导入）
 
-```dockerfile
-# Modelfile
-FROM ./UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
-ADAPTER ./casejudge-c2500-lora-f16.gguf
-PARAMETER temperature 0
-```
+新版 Ollama 已移除 Modelfile 的 ADAPTER 挂载，LM Studio 也不支持单独加载 LoRA。这两条通路需先用 llama.cpp 把 LoRA 合并进底座，生成完整 GGUF 再导入（已实测跑通，合并文件约 37GB，需预留约 40GB 磁盘）：
 
 ```bash
+# 1. 合并底座分片为单文件
+llama-gguf-split --merge Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf base-single.gguf
+# 2. 删除 base-single.gguf 元数据中的 split.count / split.no / split.tensors.count 三个键
+#    （不删 llama-export-lora 会拒绝分片模型；可用 gguf-py 的 gguf-dump / 任意 GGUF 元数据工具处理）
+# 3. 合并 LoRA
+llama-export-lora -m base-single.gguf --lora casejudge-c2500-lora-f16.gguf -o merged.gguf
+```
+
+Ollama 导入：
+
+```bash
+printf 'FROM ./merged.gguf\nPARAMETER temperature 0\nPARAMETER num_ctx 2048\n' > Modelfile
 ollama create casejudge -f Modelfile
 ollama run casejudge "客服：您好，我是平台理赔专员，您的包裹丢失可获三倍赔偿，请点击链接填写银行卡和验证码完成退款。"
 ```
 
-### 3. LM Studio
+LM Studio 导入合并后的 `merged.gguf` 作为普通模型加载，temperature 设为 0 即可。
 
-加载底座 GGUF 后，在模型设置中加载 `casejudge-c2500-lora-f16.gguf` 作为 LoRA adapter，temperature 设为 0。
+### 3. Transformers + PEFT（GPU，需大显存，未端到端实测）
 
-### 4. Transformers + PEFT（GPU）
+底座 BF16 权重约 114GB，需多卡或大显存+内存卸载；小显存卡的量化+卸载组合存在 peft 挂载兼容问题，暂未验证跑通。tokenizer 需指定子目录，写法如下：
 
 ```python
 import torch
@@ -126,26 +133,29 @@ from peft import PeftModel
 base = "Qwen/Qwen4-35B-A3B"  # BF16 safetensors
 adapter = "amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA"
 
-tok = AutoTokenizer.from_pretrained(base)
+tok = AutoTokenizer.from_pretrained(base, subfolder="tokenizer-compat")
 model = AutoModelForCausalLM.from_pretrained(base, torch_dtype=torch.bfloat16, device_map="auto")
 model = PeftModel.from_pretrained(model, adapter)
 
 messages = [
-    {"role": "system", "content": "You are an expert in Chinese crime-case assessment. Analyze the given text and output only one line of JSON: {"risk_level":"normal|gray_area|suspected_crime","category":"fraud|hate_speech|gray_market|pornography|gambling|forgery|drugs|financial_crime|personal_injury|theft_robbery|extortion|cybercrime_assistance|traffic_crime|firearms_contraband|account_fraud|other|none","crime_type":"","evidence":"","reasoning":"","escalation_level":0,"confidence":0.0}. evidence must be a verbatim quote from the text, or empty if none. reasoning is at most two sentences. escalation_level 0-3 indicates emotional escalation / retaliation / radicalization. crime_type, evidence and reasoning are in Chinese."},
+    {"role": "system", "content": "You are an expert in Chinese crime-case assessment. Analyze the given text and output only one line of JSON: {\"risk_level\":\"normal|gray_area|suspected_crime\",\"category\":\"fraud|hate_speech|gray_market|pornography|gambling|forgery|drugs|financial_crime|personal_injury|theft_robbery|extortion|cybercrime_assistance|traffic_crime|firearms_contraband|account_fraud|other|none\",\"crime_type\":\"\",\"evidence\":\"\",\"reasoning\":\"\",\"escalation_level\":0,\"confidence\":0.0}. evidence must be a verbatim quote from the text, or empty if none. reasoning is at most two sentences. escalation_level 0-3 indicates emotional escalation / retaliation / radicalization. crime_type, evidence and reasoning are in Chinese."},
     {"role": "user", "content": "客服：您好，我是平台理赔专员，您的包裹丢失可获三倍赔偿，请点击链接填写银行卡和验证码完成退款。"},
 ]
-inputs = tok.apply_chat_template(messages, add_generation_prompt=True, return_tensors="pt").to(model.device)
-out = model.generate(inputs, max_new_tokens=512, temperature=0, do_sample=False)
-print(tok.decode(out[0][inputs.shape[1]:], skip_special_tokens=True))
+text = tok.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
+inputs = tok(text, return_tensors="pt").to(model.device)
+out = model.generate(**inputs, max_new_tokens=512, do_sample=False)
+print(tok.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True))
 ```
 
-### 5. vLLM（服务化）
+### 4. vLLM（服务化，未实测）
+
+vLLM 对 Qwen4 架构与 MoE LoRA 的支持尚未实测验证，以下命令仅供参考，欢迎反馈实测结果：
 
 ```bash
-vllm serve Qwen/Qwen4-35B-A3B \
+vllm serve Qwen/Qwen4-35B-A3B-FP8 \
   --enable-lora \
   --lora-modules casejudge=amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA \
-  --max-lora-rank 16
+  --max-lora-rank 32 --max-model-len 2048
 ```
 
 调用（OpenAI 兼容接口，llama-server / vLLM 通用）：

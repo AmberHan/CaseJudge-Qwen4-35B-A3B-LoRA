@@ -94,25 +94,32 @@ llama-server -m UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf \
   --lora casejudge-c2500-lora-f16.gguf --port 8080
 ```
 
-### 2. Ollama
+### 2. Ollama / LM Studio (merge first, then import)
 
-```dockerfile
-# Modelfile
-FROM ./UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf
-ADAPTER ./casejudge-c2500-lora-f16.gguf
-PARAMETER temperature 0
-```
+Recent Ollama removed Modelfile ADAPTER support, and LM Studio cannot load a standalone LoRA. For both, merge the LoRA into the base with llama.cpp first, then import the merged GGUF (verified end to end; merged file ~37GB, reserve ~40GB disk):
 
 ```bash
-ollama create casejudge -f Modelfile
-ollama run casejudge "客服：您好，我是平台理赔专员，您的包裹丢失可获三倍赔偿，请点击链接填写银行卡和验证码完成退款。"
+# 1. Merge base shards into one file
+llama-gguf-split --merge Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf base-single.gguf
+# 2. Remove split.count / split.no / split.tensors.count from base-single.gguf metadata
+#    (otherwise llama-export-lora rejects it as a split model)
+# 3. Merge the LoRA
+llama-export-lora -m base-single.gguf --lora casejudge-c2500-lora-f16.gguf -o merged.gguf
 ```
 
-### 3. LM Studio
+Ollama:
 
-Load the base GGUF, then load `casejudge-c2500-lora-f16.gguf` as the LoRA adapter in model settings; set temperature to 0.
+```bash
+printf 'FROM ./merged.gguf\nPARAMETER temperature 0\nPARAMETER num_ctx 2048\n' > Modelfile
+ollama create casejudge -f Modelfile
+ollama run casejudge "<case text>"
+```
 
-### 4. Transformers + PEFT (GPU)
+LM Studio: import the merged `merged.gguf` as a regular model, temperature 0.
+
+### 3. Transformers + PEFT (GPU, large VRAM, not verified end to end)
+
+BF16 base weights are ~114GB, requiring multi-GPU or large VRAM+RAM offload; quantized+offload on small GPUs hits a peft mounting compatibility issue and is not yet verified. The tokenizer needs a subfolder argument:
 
 ```python
 import torch
@@ -122,26 +129,29 @@ from peft import PeftModel
 base = "Qwen/Qwen4-35B-A3B"  # BF16 safetensors
 adapter = "amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA"
 
-tok = AutoTokenizer.from_pretrained(base)
+tok = AutoTokenizer.from_pretrained(base, subfolder="tokenizer-compat")
 model = AutoModelForCausalLM.from_pretrained(base, torch_dtype=torch.bfloat16, device_map="auto")
 model = PeftModel.from_pretrained(model, adapter)
 
 messages = [
-    {"role": "system", "content": "You are an expert in Chinese crime-case assessment. Analyze the given text and output only one line of JSON: {"risk_level":"normal|gray_area|suspected_crime","category":"fraud|hate_speech|gray_market|pornography|gambling|forgery|drugs|financial_crime|personal_injury|theft_robbery|extortion|cybercrime_assistance|traffic_crime|firearms_contraband|account_fraud|other|none","crime_type":"","evidence":"","reasoning":"","escalation_level":0,"confidence":0.0}. evidence must be a verbatim quote from the text, or empty if none. reasoning is at most two sentences. escalation_level 0-3 indicates emotional escalation / retaliation / radicalization. crime_type, evidence and reasoning are in Chinese."},
-    {"role": "user", "content": "客服：您好，我是平台理赔专员，您的包裹丢失可获三倍赔偿，请点击链接填写银行卡和验证码完成退款。"},
+    {"role": "system", "content": "You are an expert in Chinese crime-case assessment. Analyze the given text and output only one line of JSON: {\"risk_level\":\"normal|gray_area|suspected_crime\",\"category\":\"fraud|hate_speech|gray_market|pornography|gambling|forgery|drugs|financial_crime|personal_injury|theft_robbery|extortion|cybercrime_assistance|traffic_crime|firearms_contraband|account_fraud|other|none\",\"crime_type\":\"\",\"evidence\":\"\",\"reasoning\":\"\",\"escalation_level\":0,\"confidence\":0.0}. evidence must be a verbatim quote from the text, or empty if none. reasoning is at most two sentences. escalation_level 0-3 indicates emotional escalation / retaliation / radicalization. crime_type, evidence and reasoning are in Chinese."},
+    {"role": "user", "content": "<case text>"},
 ]
-inputs = tok.apply_chat_template(messages, add_generation_prompt=True, return_tensors="pt").to(model.device)
-out = model.generate(inputs, max_new_tokens=512, temperature=0, do_sample=False)
-print(tok.decode(out[0][inputs.shape[1]:], skip_special_tokens=True))
+text = tok.apply_chat_template(messages, add_generation_prompt=True, tokenize=False)
+inputs = tok(text, return_tensors="pt").to(model.device)
+out = model.generate(**inputs, max_new_tokens=512, do_sample=False)
+print(tok.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True))
 ```
 
-### 5. vLLM (serving)
+### 4. vLLM (serving, not yet tested)
+
+vLLM support for the Qwen4 architecture and MoE LoRA is not yet verified; the command below is for reference, test reports welcome:
 
 ```bash
-vllm serve Qwen/Qwen4-35B-A3B \
+vllm serve Qwen/Qwen4-35B-A3B-FP8 \
   --enable-lora \
   --lora-modules casejudge=amberhan12/CaseJudge-Qwen4-35B-A3B-LoRA \
-  --max-lora-rank 16
+  --max-lora-rank 32 --max-model-len 2048
 ```
 
 OpenAI-compatible call (llama-server / vLLM):
