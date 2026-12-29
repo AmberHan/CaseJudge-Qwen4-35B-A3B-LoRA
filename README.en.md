@@ -235,3 +235,5 @@ New versions ship to all three repositories together, with score changes recorde
 ## Acknowledgements
 
 Qwen4 base model, Unsloth's quantized release, and open-source tools including llama.cpp.
+
+Thanks to the [LINUX DO](https://linux.do/) community for discussion and feedback.

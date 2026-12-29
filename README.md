@@ -240,3 +240,5 @@ v0.9.0 是预览版，正式版正在路上，重点做四件事：
 ## 致谢
 
 底座 Qwen4、Unsloth 的量化发布与 llama.cpp 等开源工具。
+
+感谢 [LINUX DO](https://linux.do/) 社区的交流与反馈。
