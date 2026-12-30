@@ -214,6 +214,10 @@ v0.9.0 is a preview; the full release is in preparation, focusing on four things
 
 New versions ship to all three repositories together, with score changes recorded in the CHANGELOG. Star / follow the repo to get v1.0.0 first.
 
+## Companion Screening Model
+
+Companion screening model: [CaseJudge-Decision-4B](https://huggingface.co/amberhan12/CaseJudge-Decision-4B) (4B, CPU-runnable). Recommended two-stage setup: the 4B decision model screens large volumes for risk level and crime category first, then hard or high-risk cases escalate to this model for detailed assessment with evidence and reasoning. Download: [Hugging Face](https://huggingface.co/amberhan12/CaseJudge-Decision-4B) · [ModelScope](https://modelscope.cn/models/amberhan/CaseJudge-Decision-4B) · [GitHub](https://github.com/AmberHan/CaseJudge-Decision-4B).
+
 ## License
 
 - This adapter is released under **CC BY-NC 4.0**: free to use, modify, and redistribute with attribution; **commercial use is prohibited**.

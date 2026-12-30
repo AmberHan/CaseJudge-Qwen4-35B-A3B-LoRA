@@ -219,6 +219,10 @@ v0.9.0 是预览版，正式版正在路上，重点做四件事：
 
 新版本发布会在三处仓库同步更新并在 CHANGELOG 记录分数变化。欢迎 Star / 关注仓库，第一时间拿到 v1.0.0。
 
+## 配套初筛模型
+
+配套初筛模型：[CaseJudge-Decision-4B](https://huggingface.co/amberhan12/CaseJudge-Decision-4B)（4B，CPU 级别可跑）。建议两段式配合：先由 4B 决策模型对大批量文本做风险等级与犯罪大类初筛，疑难、高风险样本再升级本模型精判并输出证据与理由。下载：[Hugging Face](https://huggingface.co/amberhan12/CaseJudge-Decision-4B) · [ModelScope](https://modelscope.cn/models/amberhan/CaseJudge-Decision-4B) · [GitHub](https://github.com/AmberHan/CaseJudge-Decision-4B)。
+
 ## 授权
 
 - 本插件以 **CC BY-NC 4.0** 发布：可自由使用、修改、再分发，须署名，**禁止商业用途**。
